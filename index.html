@@ -275,7 +275,7 @@ const N=(t,o)=>({id:id(),t,tipo:'Personal',f:'',hr:'',min:30,plan:'',rep:'No',no
 let L=[],C={};
 const FM=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()<7?1:0};
 let U={v:'Mes',m:FM(),d:'',ver:'Todas',luz:[],sel:null,tr:'',pe:'Este mes',ed:null};
-const sinc=()=>{D.pen||={L:[],c:{ini:'18:00',cap:120,fin:true}};L=D.pen.L;C=D.pen.c},graba=()=>{D.pen={L,c:C};grabaApp()};
+const sinc=()=>{D.pen||={L:[],c:{ini:'18:00',cap:120,fin:true}};if(!D.pen.c.cv){D.pen.L.forEach(x=>x.cal='');D.pen.c.cv=1}L=D.pen.L;C=D.pen.c},graba=()=>{D.pen={L,c:C};grabaApp()};
 const aMin=t=>{const[a,b]=t.split(':').map(Number);return a*60+b},hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const du=m=>[Math.floor(m/60)&&Math.floor(m/60)+' h',m%60&&m%60+' min'].filter(Boolean).join(' ')||'0 min';
 const dif=f=>Math.round((dd(f)-dd(hoy()))/864e5),pl=(n,a)=>n+' '+a+(n===1?'':'s');
@@ -342,6 +342,7 @@ function vAva(T,ven){
 const PR={'Automática':'','Urgente':'rojo','Pronto':'amarillo','Con tiempo':'verde'};
 const pie=()=>{
  if(U.sel)return'<div class="fila"><b>'+(U.sel.length===1?'1 seleccionada':U.sel.length+' seleccionadas')+'</b><button type="button" class="lk" data-pa="selec">Cancelar</button></div>'+(U.sel.length?'<div class="ch" role="group" aria-label="Prioridad para las seleccionadas">'+Object.keys(PR).map(k=>'<button type="button" data-pa="prs" data-pv="'+k+'">'+(PR[k]?'<i class="lz '+PR[k]+'" style="margin-right:6px;vertical-align:-2px"></i>':'')+k+'</button>').join('')+'</div><div class="fila" style="padding-bottom:8px"><button type="button" class="pr" data-pa="oks" style="min-height:44px;font-size:15px">Hechas</button><button type="button" class="se" data-pa="bos" style="min-height:44px;font-size:15px">Eliminar</button></div>':'<p class="m" style="padding-bottom:8px">Toca las tareas que quieras cambiar.</p>');
+ if(U.cl)return pieCal();
  const x=L.find(q=>q.id===U.tr);if(x)return'<div class="fila"><b>¿Cuánto te tomó?</b><button type="button" class="lk" data-pa="real" data-pv="0">Omitir</button></div><div class="p">'+h(x.t)+'</div><div class="ch"><button type="button" data-pa="real" data-pv="'+x.min+'">Lo estimado, '+du(+x.min)+'</button>'+[15,30,60,90,120,180].filter(m=>m!==+x.min).map(m=>'<button type="button" data-pa="real" data-pv="'+m+'">'+du(m)+'</button>').join('')+'</div>';
  return'<button type="button" class="pr" data-pa="nueva">Nuevo pendiente</button>'};
 function lista(){
@@ -391,13 +392,20 @@ const alCal=async X=>{const D=plan().D;X=X.filter(x=>dias(x,D));if(!X.length){av
  const f=new File([ics(X,D)],'pendientes.ics',{type:'text/calendar'}),S=X.map(x=>[x.id,dias(x,D)]);let ok=false;
  try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});ok=true}}catch(e){if(e.name==='AbortError')return}
  if(!ok){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
- sinc();S.forEach(([i,d])=>{const x=L.find(q=>q.id===i);if(x){x.cal=d;if(!d.includes(',')&&!x.plan)x.plan=d}});graba();if(enPen())pinta();
- aviso(ok?'Archivo de calendario compartido':'Abre el archivo descargado para agregarlo al Calendario')};
+ sinc();U.cl={S,ay:false};U.tr='';U.ed=null;U.nu=false;if(enPen())pinta()};
+// Solo se da por pasado cuando la persona confirma que lo ve en su calendario
+const evs=()=>{const D=plan().D;return D.flatMap(d=>d.b.filter(b=>U.cl.S.some(([i])=>i===b.x.id)).map(b=>({x:b.x,f:d.f,a:b.a,z:Math.min(1439,b.z)})))};
+const goo=e=>{const t=m=>e.f.replace(/-/g,'')+'T'+hm(m).replace(':','')+'00';return'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:e.x.t,dates:t(e.a)+'/'+t(e.z),details:e.x.nota||''})};
+const pieCal=()=>{const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),E=evs();
+ if(!U.cl.ay)return'<div class="fila"><b>¿Ya aparece en tu calendario?</b></div><div class="ch"><button type="button" data-pa="clsi">Sí, ya aparece</button><button type="button" data-pa="clno">No, ver cómo</button></div>';
+ return'<div style="max-height:62vh;overflow:auto"><div class="fila"><b>Agregar a tu calendario</b><button type="button" class="lk" data-pa="clx">Cerrar</button></div><p class="t" style="padding-top:6px">'+(ios?'Con el Calendario del iPhone':'Con el calendario del teléfono')+'</p><ol class="m" style="margin:4px 0 0;padding-left:22px">'+(ios?['Toca <b>Compartir de nuevo</b> y elige <b>Guardar en Archivos</b>. Fíjate en qué carpeta queda.','Abre la app <b>Archivos</b> y toca <b>pendientes.ics</b>.','Toca <b>Agregar todos</b> o <b>Agregar</b>, arriba.']:['Toca <b>Compartir de nuevo</b> o busca <b>pendientes.ics</b> en Descargas.','Ábrelo con tu app de calendario y guarda.']).map(t=>'<li>'+t+'</li>').join('')+'</ol><button type="button" class="se" data-pa="calre" style="margin-top:8px">Compartir de nuevo</button><p class="t" style="padding-top:12px">Con Google Calendar</p><p class="m">Toca la tarea y luego Guardar. Usa los avisos que tengas en Google.</p>'+E.map(e=>'<a href="'+h(goo(e))+'" target="_blank" rel="noopener" style="display:flex;align-items:center;min-height:44px;color:var(--az);font-weight:600">'+h(e.x.t)+', '+cuando(e.f).toLowerCase()+' '+hm(e.a)+'</a>').join('')+'<button type="button" class="se" data-pa="clsi" style="margin:4px 0">Ya aparece en mi calendario</button></div>'};
 const A={
+ clsi(){U.cl.S.forEach(([i,d])=>{const x=L.find(q=>q.id===i);if(x){x.cal=d;if(!d.includes(',')&&!x.plan)x.plan=d}});U.cl=null;aviso('Listo, queda anotado')},clno(){U.cl.ay=true},clx(){U.cl=null},
+ calre(){const I=U.cl.S.map(s=>s[0]);alCal(L.filter(x=>I.includes(x.id)))},
  cal(){alCal([act()])},calt(){alCal(porPasar(plan().D))},
  tab(v){if(v==='Pendientes'){U.ed=null;return}aviso('En este borrador solo funciona Pendientes')},
  ver(v){U.ver=v;if(U.sel)U.sel=[]},luz(v){if(U.sel)U.sel=[];U.luz=!v?[]:U.luz.includes(v)?U.luz.filter(c=>c!==v):[...U.luz,v]},v(v){U.v=v;if(v!=='Línea')U.sel=null},pe(v){U.pe=v},
- selec(){U.sel=U.sel?null:[];if(U.sel){U.v='Línea';U.tr=''}},marca(v){U.sel=U.sel.includes(v)?U.sel.filter(i=>i!==v):[...U.sel,v]},
+ selec(){U.cl=null;U.sel=U.sel?null:[];if(U.sel){U.v='Línea';U.tr=''}},marca(v){U.sel=U.sel.includes(v)?U.sel.filter(i=>i!==v):[...U.sel,v]},
  todas(){const I=U.ids;U.sel=I.every(i=>U.sel.includes(i))?U.sel.filter(i=>!I.includes(i)):[...new Set([...U.sel,...I])]},
  pri(v){act().pr=PR[v]},prs(v){lote(U.sel.length===1?'Prioridad cambiada':'Prioridad cambiada en '+U.sel.length,x=>x.pr=PR[v])},
  oks(){lote(pl(U.sel.length,'tarea')+(U.sel.length===1?' hecha':' hechas'),x=>cierre(x))},bos(){const I=U.sel;lote(pl(I.length,'tarea')+(I.length===1?' eliminada':' eliminadas'),()=>{});L=L.filter(x=>!I.includes(x.id))},
@@ -428,7 +436,7 @@ let sx=0;
 return{html(){sinc();if(!act())U.ed=null;sx=$('#sw')?.scrollLeft||0;const x=act();return'<div id="pen">'+(x?ficha(x):lista())+'</div>'},
  pie:()=>act()?'':pie(),
  post(){if($('#sw'))$('#sw').scrollLeft=sx;const p=$('#pie').offsetHeight;$('#app').style.paddingBottom=p+40+'px';$('#av').style.bottom=p+10+'px'},
- sale(){sinc();U.sel=null;U.tr='';const x=act();if(x){if(!x.t.trim()&&U.nu)L=L.filter(q=>q!==x);else if(!x.t.trim())x.t='Sin nombre';U.ed=null;U.nu=false}graba()},
+ sale(){sinc();U.sel=U.cl=null;U.tr='';const x=act();if(x){if(!x.t.trim()&&U.nu)L=L.filter(q=>q!==x);else if(!x.t.trim())x.t='Sin nombre';U.ed=null;U.nu=false}graba()},
  tiene(r){sinc();return L.some(x=>x.rid===r)},
  deServicio(r,de){sinc();const t=r.seg.trim(),x=N(t.replace(/\s+/g,' ').slice(0,140),{tipo:'Trabajo',de,rid:r.id,nota:t.length>140?t:''});L.push(x);U.ed=x.id;U.nu=true;U.otro=false;graba()}}
 })(aviso,()=>graba(),x=>pinta(x),()=>U.tab==='pen');
