@@ -1,4 +1,4 @@
-const C='servicios-d84515fd';
+const C='servicios-1e74a661';
 const F=['./','index.html','manifest.webmanifest','icono-180.png','icono-192.png','icono-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('servicios-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
